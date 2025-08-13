@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Game Sudoku</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #1a2a6c, #b21f1f, #fdbb2d);
+            color: #fff;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 600px;
+            width: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+        }
+        
+        h1 {
+            text-align: center;
+            margin-bottom: 20px;
+            color: #ffd700;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+        }
+        
+        .game-info {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 20px;
+            font-size: 18px;
+        }
+        
+        .timer, .mistakes {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 8px 15px;
+            border-radius: 20px;
+        }
+        
+        .sudoku-container {
+            display: grid;
+            grid-template-columns: repeat(9, 1fr);
+            grid-gap: 2px;
+            background: #333;
+            border: 4px solid #333;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-bottom: 20px;
+        }
+        
+        .sudoku-cell {
+            aspect-ratio: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #fff;
+            color: #333;
+            font-size: 20px;
+            font-weight: bold;
+            border: none;
+            outline: none;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .sudoku-cell:nth-child(3n):not(:nth-child(9n)) {
+            border-right: 3px solid #333;
+        }
+        
+        .sudoku-cell:nth-child(n+19):nth-child(-n+27),
+        .sudoku-cell:nth-child(n+46):nth-child(-n+54) {
+            border-bottom: 3px solid #333;
+        }
+        
+        .sudoku-cell.given {
+            background: #e0e0e0;
+            color: #000;
+            font-weight: bold;
+        }
+        
+        .sudoku-cell.selected {
+            background: #a5d8ff;
+        }
+        
+        .sudoku-cell.error {
+            background: #ffcdd2;
+            color: #d32f2f;
+        }
+        
+        .sudoku-cell:hover:not(.given) {
+            background: #f0f8ff;
+        }
+        
+        .controls {
+            display: flex;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        
+        button {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            background: linear-gradient(to bottom, #4a6fa5, #2c4c7c);
+            color: white;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        button:hover {
+            background: linear-gradient(to bottom, #3a5a8c, #1a3a6c);
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+        }
+        
+        .number-pad {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 10px;
+            margin-top: 20px;
+        }
+        
+        .number-btn {
+            aspect-ratio: 1;
+            font-size: 22px;
+            background: linear-gradient(to bottom, #5d8aa8, #2c5f7c);
+            border-radius: 10px;
+        }
+        
+        .message {
+            text-align: center;
+            margin-top: 15px;
+            font-size: 18px;
+            font-weight: bold;
+            min-height: 25px;
+        }
+        
+        .success {
+            color: #4caf50;
+        }
+        
+        .error {
+            color: #f44336;
+        }
+        
+        @media (max-width: 600px) {
+            .sudoku-cell {
+                font-size: 16px;
+            }
+            
+            .controls {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🧩 Game Sudoku</h1>
+        
+        <div class="game-info">
+            <div class="timer">⏱️ Thời gian: <span id="timer">00:00</span></div>
+            <div class="mistakes">❌ Lỗi: <span id="mistakes">0</span>/3</div>
+        </div>
+        
+        <div class="sudoku-container" id="sudoku-container"></div>
+        
+        <div class="controls">
+            <button id="new-game">Trò chơi mới</button>
+            <button id="check">Kiểm tra</button>
+            <button id="solve">Giải đáp</button>
+            <button id="hint">Gợi ý</button>
+        </div>
+        
+        <div class="number-pad">
+            <button class="number-btn" data-value="1">1</button>
+            <button class="number-btn" data-value="2">2</button>
+            <button class="number-btn" data-value="3">3</button>
+            <button class="number-btn" data-value="4">4</button>
+            <button class="number-btn" data-value="5">5</button>
+            <button class="number-btn" data-value="6">6</button>
+            <button class="number-btn" data-value="7">7</button>
+            <button class="number-btn" data-value="8">8</button>
+            <button class="number-btn" data-value="9">9</button>
+            <button class="number-btn" data-value="0">Xóa</button>
+        </div>
+        
+        <div class="message" id="message"></div>
+    </div>
+
+    <script>
+        // Game state
+        let board = [];
+        let solution = [];
+        let selectedCell = null;
+        let mistakes = 0;
+        let timer = 0;
+        let timerInterval = null;
+        let gameActive = true;
+        
+        // DOM elements
+        const sudokuContainer = document.getElementById('sudoku-container');
+        const timerElement = document.getElementById('timer');
+        const mistakesElement = document.getElementById('mistakes');
+        const messageElement = document.getElementById('message');
+        const newGameBtn = document.getElementById('new-game');
+        const checkBtn = document.getElementById('check');
+        const solveBtn = document.getElementById('solve');
+        const hintBtn = document.getElementById('hint');
+        const numberBtns = document.querySelectorAll('.number-btn');
+        
+        // Initialize game
+        function initGame() {
+            // Generate a new puzzle
+            generatePuzzle();
+            
+            // Reset game state
+            mistakes = 0;
+            timer = 0;
+            gameActive = true;
+            mistakesElement.textContent = mistakes;
+            messageElement.textContent = '';
+            messageElement.className = 'message';
+            
+            // Clear timer
+            clearInterval(timerInterval);
+            timerInterval = setInterval(updateTimer, 1000);
+            
+            // Render the board
+            renderBoard();
+        }
+        
+        // Generate a Sudoku puzzle
+        function generatePuzzle() {
+            // For simplicity, we'll use a pre-defined puzzle and solution
+            // In a real implementation, you would generate these dynamically
+            solution = [
+                [5, 3, 4, 6, 7, 8, 9, 1, 2],
+                [6, 7, 2, 1, 9, 5, 3, 4, 8],
+                [1, 9, 8, 3, 4, 2, 5, 6, 7],
+                [8, 5, 9, 7, 6, 1, 4, 2, 3],
+                [4, 2, 6, 8, 5, 3, 7, 9, 1],
+                [7, 1, 3, 9, 2, 4, 8, 5, 6],
+                [9, 6, 1, 5, 3, 7, 2, 8, 4],
+                [2, 8, 7, 4, 1, 9, 6, 3, 5],
+                [3, 4, 5, 2, 8, 6, 1, 7, 9]
+            ];
+            
+            // Create a puzzle by removing some numbers
+            board = JSON.parse(JSON.stringify(solution));
+            
+            // Remove approximately 50 numbers to create the puzzle
+            const cellsToRemove = 50;
+            let removed = 0;
+            
+            while (removed < cellsToRemove) {
+                const row = Math.floor(Math.random() * 9);
+                const col = Math.floor(Math.random() * 9);
+                
+                if (board[row][col] !== 0) {
+                    board[row][col] = 0;
+                    removed++;
+                }
+            }
+        }
+        
+        // Render the Sudoku board
+        function renderBoard() {
+            sudokuContainer.innerHTML = '';
+            
+            for (let row = 0; row < 9; row++) {
+                for (let col = 0; col < 9; col++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'sudoku-cell';
+                    cell.dataset.row = row;
+                    cell.dataset.col = col;
+                    
+                    if (board[row][col] !== 0) {
+                        cell.textContent = board[row][col];
+                        cell.classList.add('given');
+                    } else {
+                        cell.addEventListener('click', selectCell);
+                    }
+                    
+                    sudokuContainer.appendChild(cell);
+                }
+            }
+        }
+        
+        // Select a cell
+        function selectCell(e) {
+            if (!gameActive) return;
+            
+            // Remove previous selection
+            document.querySelectorAll('.sudoku-cell').forEach(cell => {
+                cell.classList.remove('selected');
+            });
+            
+            // Select new cell
+            selectedCell = e.target;
+            selectedCell.classList.add('selected');
+        }
+        
+        // Handle number input
+        function handleNumberInput(num) {
+            if (!gameActive || !selectedCell) return;
+            
+            const row = parseInt(selectedCell.dataset.row);
+            const col = parseInt(selectedCell.dataset.col);
+            
+            // Clear previous error
+            selectedCell.classList.remove('error');
+            
+            // If number is 0, clear the cell
+            if (num === 0) {
+                board[row][col] = 0;
+                selectedCell.textContent = '';
+                return;
+            }
+            
+            // Check if the move is valid
+            if (isValidMove(row, col, num)) {
+                board[row][col] = num;
+                selectedCell.textContent = num;
+                selectedCell.classList.remove('error');
+                
+                // Check if the puzzle is complete
+                if (isPuzzleComplete()) {
+                    endGame(true);
+                }
+            } else {
+                // Invalid move
+                selectedCell.classList.add('error');
+                mistakes++;
+                mistakesElement.textContent = mistakes;
+                
+                if (mistakes >= 3) {
+                    endGame(false);
+                } else {
+                    showMessage('Sai rồi! Thử lại nhé.', 'error');
+                }
+            }
+        }
+        
+        // Check if a move is valid
+        function isValidMove(row, col, num) {
+            // Check row
+            for (let i = 0; i < 9; i++) {
+                if (board[row][i] === num && i !== col) {
+                    return false;
+                }
+            }
+            
+            // Check column
+            for (let i = 0; i < 9; i++) {
+                if (board[i][col] === num && i !== row) {
+                    return false;
+                }
+            }
+            
+            // Check 3x3 box
+            const boxRow = Math.floor(row / 3) * 3;
+            const boxCol = Math.floor(col / 3) * 3;
+            
+            for (let i = boxRow; i < boxRow + 3; i++) {
+                for (let j = boxCol; j < boxCol + 3; j++) {
+                    if (board[i][j] === num && (i !== row || j !== col)) {
+                        return false;
+                    }
+                }
+            }
+            
+            return true;
+        }
+        
+        // Check if the puzzle is complete
+        function isPuzzleComplete() {
+            for (let row = 0; row < 9; row++) {
+                for (let col = 0; col < 9; col++) {
+                    if (board[row][col] === 0) {
+                        return false;
+                    }
+                }
+            }
+            return true;
+        }
+        
+        // End the game
+        function endGame(won) {
+            gameActive = false;
+            clearInterval(timerInterval);
+            
+            if (won) {
+                showMessage(`Chúc mừng! Bạn đã hoàn thành Sudoku trong ${formatTime(timer)}!`, 'success');
+            } else {
+                showMessage('Game over! Bạn đã vượt quá số lần sai cho phép.', 'error');
+                // Reveal the solution
+                revealSolution();
+            }
+        }
+        
+        // Show message
+        function showMessage(text, type) {
+            messageElement.textContent = text;
+            messageElement.className = `message ${type}`;
+            
+            // Clear message after 3 seconds
+            setTimeout(() => {
+                messageElement.textContent = '';
+                messageElement.className = 'message';
+            }, 3000);
+        }
+        
+        // Update timer
+        function updateTimer() {
+            timer++;
+            timerElement.textContent = formatTime(timer);
+        }
+        
+        // Format time as MM:SS
+        function formatTime(seconds) {
+            const mins = Math.floor(seconds / 60);
+            const secs = seconds % 60;
+            return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        }
+        
+        // Reveal the solution
+        function revealSolution() {
+            for (let row = 0; row < 9; row++) {
+                for (let col = 0; col < 9; col++) {
+                    const cell = document.querySelector(`.sudoku-cell[data-row="${row}"][data-col="${col}"]`);
+                    cell.textContent = solution[row][col];
+                    cell.classList.remove('error');
+                    
+                    if (!cell.classList.contains('given')) {
+                        cell.style.color = '#4caf50';
+                    }
+                }
+            }
+        }
+        
+        // Check solution
+        function checkSolution() {
+            if (!gameActive) return;
+            
+            let hasErrors = false;
+            
+            for (let row = 0; row < 9; row++) {
+                for (let col = 0; col < 9; col++) {
+                    const cell = document.querySelector(`.sudoku-cell[data-row="${row}"][data-col="${col}"]`);
+                    
+                    if (board[row][col] !== 0 && board[row][col] !== solution[row][col]) {
+                        cell.classList.add('error');
+                        hasErrors = true;
+                    } else {
+                        cell.classList.remove('error');
+                    }
+                }
+            }
+            
+            if (hasErrors) {
+                showMessage('Có một số ô chưa đúng. Kiểm tra lại nhé!', 'error');
+            } else if (isPuzzleComplete()) {
+                endGame(true);
+            } else {
+                showMessage('Cho đến giờ mọi thứ đều đúng. Tiếp tục nào!', 'success');
+            }
+        }
+        
+        // Get a hint
+        function getHint() {
+            if (!gameActive) return;
+            
+            // Find an empty cell
+            const emptyCells = [];
+            
+            for (let row = 0; row < 9; row++) {
+                for (let col = 0; col < 9; col++) {
+                    if (board[row][col] === 0) {
+                        emptyCells.push({ row, col });
+                    }
+                }
+            }
+            
+            if (emptyCells.length === 0) {
+                showMessage('Không còn ô trống để gợi ý!', 'error');
+                return;
+            }
+            
+            // Select a random empty cell
+            const randomCell = emptyCells[Math.floor(Math.random() * emptyCells.length)];
+            const { row, col } = randomCell;
+            
+            // Fill it with the correct value
+            board[row][col] = solution[row][col];
+            const cell = document.querySelector(`.sudoku-cell[data-row="${row}"][data-col="${col}"]`);
+            cell.textContent = solution[row][col];
+            cell.style.color = '#2196f3';
+            
+            // Check if puzzle is complete
+            if (isPuzzleComplete()) {
+                endGame(true);
+            }
+        }
+        
+        // Event listeners
+        newGameBtn.addEventListener('click', initGame);
+        checkBtn.addEventListener('click', checkSolution);
+        solveBtn.addEventListener('click', () => {
+            if (!gameActive) return;
+            revealSolution();
+            gameActive = false;
+            clearInterval(timerInterval);
+            showMessage('Đây là giải đáp hoàn chỉnh!', 'success');
+        });
+        hintBtn.addEventListener('click', getHint);
+        
+        numberBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                const value = parseInt(btn.dataset.value);
+                handleNumberInput(value);
+            });
+        });
+        
+        // Keyboard support
+        document.addEventListener('keydown', (e) => {
+            if (!gameActive || !selectedCell) return;
+            
+            if (e.key >= '1' && e.key <= '9') {
+                handleNumberInput(parseInt(e.key));
+            } else if (e.key === 'Backspace' || e.key === 'Delete' || e.key === '0') {
+                handleNumberInput(0);
+            }
+        });
+        
+        // Initialize the game on page load
+        initGame();
+    </script>
+</body>
+</html>
